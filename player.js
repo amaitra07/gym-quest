@@ -3,6 +3,7 @@ import { beep, finalSecondsLeft } from "./countdown.js";
 import { button, confirmAction, detailRow, el, icon, insetList, numberField, openSheet, setHeader } from "./dom.js";
 import { EXERCISE_TYPES, fieldUnit, isSetFilled, keepPreviousWeight, repTargetText, suggestionText } from "./exercises.js";
 import { howToFor, showHowTo } from "./how-to.js";
+import { valueProblem } from "./limits.js";
 import { FEELINGS, feelNote, nextWeightFromFeel, startingPoint } from "./find-weight.js";
 import { burstFrom } from "./motion.js";
 
@@ -69,6 +70,8 @@ export function setSetValue(set, type, fieldKey, value) {
 // Moves one number of a set up (`direction` 1) or down (-1) by one step.
 export function nudgeSetValue(set, type, fieldKey, direction, unit) {
   const current = Number.isFinite(set[fieldKey]) ? set[fieldKey] : 0;
+  const field = EXERCISE_TYPES[type].fields.find((candidate) => candidate.key === fieldKey);
+  if (direction > 0 && valueProblem(field, current + stepSize(fieldKey, unit), unit)) return current;
   return setSetValue(set, type, fieldKey, current + direction * stepSize(fieldKey, unit));
 }
 
@@ -526,9 +529,25 @@ export function runGuidedWorkout(container, workout, unit, onExit, { resumeFrom 
     return el("ion-button", { onclick: togglePause }, icon(paused ? "play" : "pause", "start"), paused ? "Continue" : "Pause");
   }
 
+  // The line in a sheet that says why a typed number was not saved; hidden until needed.
+  function sheetError() {
+    return el("p", { class: "form-error", role: "alert", hidden: true });
+  }
+
+  // The number typed in a sheet's box, or null (with the reason shown) if it can't be used,
+  // in which case the set keeps its last good number.
+  function readTyped(input, field, error) {
+    const typed = input.value === "" ? 0 : Number(input.value);
+    const problem = input.validity.badInput ? "Type a number." : valueProblem(field, typed, unit);
+    error.textContent = problem ? `${problem} Not saved yet.` : "";
+    error.hidden = problem === null;
+    return problem ? null : typed;
+  }
+
   // − / + rows for each number of `set`; `onChanged` runs after every change.
   function stepperRows(exercise, set, onChanged) {
-    return EXERCISE_TYPES[exercise.type].fields.map((field) => {
+    return EXERCISE_TYPES[exercise.type].fields.flatMap((field) => {
+      const error = sheetError();
       const input = el("input", {
         class: "number-input",
         type: "number",
@@ -538,20 +557,23 @@ export function runGuidedWorkout(container, workout, unit, onExit, { resumeFrom 
         value: set[field.key] ?? "",
         "aria-label": setFieldName(field),
         onChange: (event) => {
-          const typed = event.target.value === "" ? 0 : Number(event.target.value);
+          const typed = readTyped(event.target, field, error);
+          if (typed === null) return;
           event.target.value = setSetValue(set, exercise.type, field.key, typed) ?? "";
           onChanged();
         },
       });
       const nudge = (direction) => () => {
         input.value = nudgeSetValue(set, exercise.type, field.key, direction, unit) ?? "";
+        error.hidden = true;
         onChanged();
       };
-      return el("div", { class: "stepper-row" },
+      const row = el("div", { class: "stepper-row" },
         el("span", { class: "stepper-label", text: field.label }),
         el("ion-button", { class: "stepper-button", fill: "solid", "aria-label": `Less ${field.label.toLowerCase()}`, onclick: nudge(-1) }, icon("minus")),
         numberField(input, fieldUnit(field, unit)),
         el("ion-button", { class: "stepper-button", fill: "solid", "aria-label": `More ${field.label.toLowerCase()}`, onclick: nudge(1) }, icon("plus")));
+      return [row, error];
     });
   }
 
@@ -602,6 +624,7 @@ export function runGuidedWorkout(container, workout, unit, onExit, { resumeFrom 
       },
     }, "Changes also go to the sets after it");
 
+    const error = sheetError();
     const valueInput = (step, position, field) => numberField(el("input", {
       class: "number-input",
       type: "number",
@@ -611,7 +634,8 @@ export function runGuidedWorkout(container, workout, unit, onExit, { resumeFrom 
       value: step.set[field.key] ?? "",
       "aria-label": `${setFieldName(field)}, set ${step.setNumber}`,
       onChange: (event) => {
-        const typed = event.target.value === "" ? 0 : Number(event.target.value);
+        const typed = readTyped(event.target, field, error);
+        if (typed === null) return;
         setSetValue(step.set, exercise.type, field.key, typed);
         if (forRest) copyToLaterSets(steps, position, completed);
         onEdit();
@@ -649,6 +673,7 @@ export function runGuidedWorkout(container, workout, unit, onExit, { resumeFrom 
           ...fields.map((field) => el("span", { text: field.label })),
           el("span")),
         ...rows,
+        error,
         button("secondary", {
           class: "add-set-button",
           onclick: () => {

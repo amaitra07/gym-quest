@@ -816,6 +816,13 @@ ion-accordion-group.details {
   color: var(--ion-color-primary);
 }
 
+/* What is wrong with the numbers in the row above it, across the whole grid. */
+.form-error.set-error {
+  grid-column: 1 / -1;
+  margin: 4px 0;
+  font-size: 14px;
+}
+
 .set-number {
   color: var(--ion-color-primary);
   font-size: 16px;

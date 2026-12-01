@@ -1,6 +1,7 @@
 import { todayIso } from "./dates.js";
 import { button, byId, confirmAction, dateRow, el, fieldRow, fieldText, insetList, setHeader } from "./dom.js";
 import { newId } from "./exercises.js";
+import { MAX_DISTANCE } from "./limits.js";
 import { computeXp } from "./stats.js";
 import { loadUnit } from "./storage.js";
 
@@ -57,6 +58,7 @@ export function activityProblem(activity) {
   if (activity.name.trim() === "") return "Choose an activity, or type a name for “Other”.";
   if (!(activity.minutes > 0) || activity.minutes > MAX_MINUTES) return "Enter how many minutes it took (1 to 1440).";
   if (activity.distance !== null && !(activity.distance > 0)) return "Distance must be more than 0, or left empty.";
+  if (activity.distance > MAX_DISTANCE) return `Distance can be at most ${MAX_DISTANCE} ${activity.distanceUnit}.`;
   return null;
 }
 

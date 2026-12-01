@@ -38,6 +38,7 @@ import {
 } from "./exercises.js";
 import { summarize } from "./history-row.js";
 import { howToFor, showHowTo } from "./how-to.js";
+import { findWorkoutProblem, restProblem, setProblem, unusualValues } from "./limits.js";
 import { animateHeights, pop, prefersLessMotion } from "./motion.js";
 import { restoreGuidedState, runGuidedWorkout } from "./player.js";
 import { headlineStat, workoutSummary } from "./records.js";
@@ -140,6 +141,7 @@ async function goBack() {
     return;
   }
   if (session.step === "build" && session.backStep !== null) {
+    if (showNumberProblem()) return;
     session.step = session.backStep;
     render();
     scrollToTop("workout");
@@ -205,7 +207,45 @@ async function removeExercise(exercise) {
 
 function parseNumber(rawValue) {
   const value = rawValue === "" ? null : Number(rawValue);
-  return Number.isFinite(value) && value >= 0 ? value : null;
+  return Number.isFinite(value) ? value : null;
+}
+
+const NOT_A_NUMBER = "Type a number, or leave it empty.";
+
+// What is wrong with a box's text itself ("-" or "1e"), which never reaches the workout.
+function inputProblem(input) {
+  if (input.classList.contains("is-invalid")) return "Reps must be a number (8) or a range (6-8).";
+  return input.validity.badInput ? NOT_A_NUMBER : null;
+}
+
+// If any number is impossible, says which one, shows it, and returns true. Wrong numbers stay
+// on screen to be fixed, but can't be saved, ticked or used in a guided workout.
+function showNumberProblem() {
+  const badInput = [...byId("workoutContent").querySelectorAll(".number-input")].find(inputProblem);
+  if (badInput) {
+    showToast(inputProblem(badInput));
+    badInput.focus();
+    return true;
+  }
+  const problem = findWorkoutProblem(session.workout, loadUnit());
+  if (problem === null) return false;
+  if (session.step !== "build") session.backStep = session.step;
+  session.step = "build";
+  session.openExerciseId = problem.exercise.id;
+  render();
+  exerciseSection(problem.exercise)?.querySelector(".set-error:not([hidden])")?.scrollIntoView({ block: "center" });
+  showToast(problem.message);
+  return true;
+}
+
+// Asks about numbers that are possible but look like typos. Resolves true if they are right.
+async function confirmUnusualNumbers(workout) {
+  const unusual = unusualValues(workout, loadUnit());
+  if (unusual.length === 0) return true;
+  return confirmAction(unusual.length === 1 ? "Is this number right?" : "Are these numbers right?", "Yes, save it", {
+    detail: unusual.join(", "),
+    isDestructive: false,
+  });
 }
 
 // Runs the workout as it is on screen (unsaved numbers included); when it ends
@@ -213,6 +253,7 @@ function parseNumber(rawValue) {
 // 3, 2, 1, Go first; picking up where you left off does not. Returns false if there is
 // nothing to run.
 function startGuidedWorkout(resumeFrom = null) {
+  if (showNumberProblem()) return false;
   const hasLoggedSet = session.workout.exercises.some((exercise) =>
     exercise.sets.some((set) => isSetFilled(exercise.type, set)));
   if (!hasLoggedSet) {
@@ -242,7 +283,7 @@ function runGuided(resumeFrom) {
   });
 }
 
-function saveRoutine() {
+async function saveRoutine() {
   const cleaned = cleanWorkout(session.workout);
   const name = cleaned.name.trim();
   if (!name) {
@@ -253,14 +294,23 @@ function saveRoutine() {
     showToast("Add at least one exercise with a number in it first.");
     return;
   }
+  if (!(await confirmUnusualNumbers(cleaned))) return;
   session.handlers.onSave({ ...cleaned, name }, session.isNew);
 }
 
-function finishWorkout() {
-  if (isRoutine()) {
-    saveRoutine();
-    return;
+// A second tap while the first is still asking about a number does nothing.
+async function finishWorkout() {
+  if (session.isFinishing || showNumberProblem()) return;
+  const finishing = session;
+  finishing.isFinishing = true;
+  try {
+    await (isRoutine() ? saveRoutine() : saveLoggedWorkout());
+  } finally {
+    finishing.isFinishing = false;
   }
+}
+
+async function saveLoggedWorkout() {
   const cleaned = workoutToSave();
   if (cleaned.exercises.length === 0) {
     showToast(tracksDone()
@@ -268,6 +318,7 @@ function finishWorkout() {
       : "Log at least one set with a number in it before finishing.");
     return;
   }
+  if (!(await confirmUnusualNumbers(cleaned))) return;
   cleaned.name = cleaned.name.trim() || DEFAULT_WORKOUT_NAME;
   cleaned.date = cleaned.date > todayIso() ? todayIso() : cleaned.date;
   cleaned.xp = computeXp(cleaned);
@@ -479,7 +530,7 @@ function renderExerciseHead(exercise, isOpen) {
 
 // A plan's reps box takes a number ("8") or a range ("6-8"). It turns red while what is
 // typed isn't either, and keeps the last good value.
-function repRangeInput(set, index) {
+function repRangeInput(set, index, onChanged) {
   const input = el("input", {
     class: "number-input rep-range-input",
     type: "text",
@@ -491,22 +542,38 @@ function repRangeInput(set, index) {
     onInput: (event) => {
       const parsed = parseRepRange(event.target.value);
       input.classList.toggle("is-invalid", parsed === null && event.target.value.trim() !== "");
-      if (parsed === null) return;
+      if (parsed === null) {
+        onChanged(input);
+        return;
+      }
       set.reps = parsed.reps;
       if (parsed.repsTop) set.repsTop = parsed.repsTop;
       else delete set.repsTop;
       markChanged();
+      onChanged(input);
     },
   });
   return numberField(input, "reps");
+}
+
+// The line under a row of boxes that says what is wrong with them; hidden when nothing is.
+function errorLine(problem) {
+  return el("p", { class: "form-error set-error", role: "alert", text: problem ?? "", hidden: problem === null });
+}
+
+function showError(line, problem) {
+  line.textContent = problem ?? "";
+  line.hidden = problem === null;
 }
 
 // Each open exercise is a grid: set number, what you did last time in that set, then one
 // box per number. A box turns lime when it beats the same box last time.
 function renderSetRow(exercise, set, index, lastSet, unit) {
   const fields = EXERCISE_TYPES[exercise.type].fields;
+  const error = errorLine(setProblem(exercise.type, set, unit));
+  const checkSet = (input) => showError(error, inputProblem(input) ?? setProblem(exercise.type, set, unit));
   const inputs = fields.map((field) => {
-    if (field.key === "reps" && isRoutine()) return repRangeInput(set, index);
+    if (field.key === "reps" && isRoutine()) return repRangeInput(set, index, checkSet);
     const lastValue = lastSet?.[field.key];
     const isBetter = (value) => Number.isFinite(lastValue) && Number.isFinite(value) && value > lastValue;
     const input = el("input", {
@@ -521,6 +588,7 @@ function renderSetRow(exercise, set, index, lastSet, unit) {
         set[field.key] = parseNumber(event.target.value);
         input.classList.toggle("is-better", isBetter(set[field.key]));
         markChanged();
+        checkSet(input);
       },
     });
     return numberField(input, fieldUnit(field, unit));
@@ -535,7 +603,8 @@ function renderSetRow(exercise, set, index, lastSet, unit) {
       type: "button",
       "aria-label": `Remove set ${index + 1} of ${exercise.name}`,
       onclick: () => removeSet(exercise, index),
-    }, icon("close")));
+    }, icon("close")),
+    error);
 }
 
 // A ✓ on the exercise itself, for when every set went as planned: one tap ticks all of its
@@ -551,6 +620,11 @@ function renderExerciseTick(exercise) {
     onclick: () => {
       if (filledSets.length === 0) {
         showToast(`Fill in the ${EXERCISE_TYPES[exercise.type].requiredField} first, then tick the sets.`);
+        return;
+      }
+      const problem = filledSets.map((set) => setProblem(exercise.type, set, loadUnit())).find(Boolean);
+      if (!allDone && problem) {
+        showToast(problem);
         return;
       }
       for (const set of filledSets) set.done = !allDone;
@@ -575,6 +649,11 @@ function renderTick(exercise, set, index) {
     onclick: () => {
       if (set.done !== true && !isSetFilled(exercise.type, set)) {
         showToast(`Fill in the ${EXERCISE_TYPES[exercise.type].requiredField} first, then tick the set.`);
+        return;
+      }
+      const problem = setProblem(exercise.type, set, loadUnit());
+      if (set.done !== true && problem) {
+        showToast(problem);
         return;
       }
       set.done = set.done !== true;
@@ -624,6 +703,7 @@ function renderExercise(exercise, unit) {
       renderExerciseHead(exercise, false), suggestionNote(exercise, unit));
   }
   const last = lastPerformance(pastWorkouts(), exercise.name, session.workout.id);
+  const restError = errorLine(restProblem(exercise.restSeconds));
   return el("section", { class: "card exercise is-open", "data-motion-key": exercise.id },
     renderExerciseHead(exercise, true),
     suggestionNote(exercise, unit),
@@ -654,8 +734,10 @@ function renderExercise(exercise, unit) {
         onInput: (event) => {
           exercise.restSeconds = parseNumber(event.target.value);
           markChanged();
+          showError(restError, inputProblem(event.target) ?? restProblem(exercise.restSeconds));
         },
-      }), "sec")));
+      }), "sec")),
+    restError);
 }
 
 function openAddExercise() {
