@@ -1608,7 +1608,11 @@ ion-tab-bar {
   z-index: 10;
   box-sizing: content-box;
   height: 56px;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
+  /* The labels differ in length (HOME, PROGRESS), so equal columns leave uneven gaps
+     between the words. Each tab is as wide as its label instead, with equal space
+     before, between and after them. */
+  justify-content: space-evenly;
   border-top: 0.5px solid var(--ed-hair);
   --background: color-mix(in srgb, var(--ed-bg) 85%, transparent);
   backdrop-filter: blur(20px);
@@ -1617,11 +1621,22 @@ ion-tab-bar {
 
 ion-tab-button {
   position: relative;
+  flex: 0 0 auto;
+  --padding-start: 0;
+  --padding-end: 0;
   --padding-top: 2px;
   --padding-bottom: 8px;
   --color: var(--ed-muted);
   --color-selected: var(--ed-gold);
   transition: opacity 0.15s ease;
+}
+
+/* Each tab is only as wide as its label, so the tappable area reaches into the gaps on
+   either side without moving anything. */
+ion-tab-button::before {
+  content: "";
+  position: absolute;
+  inset: 0 -14px;
 }
 
 ion-tab-button:active {
