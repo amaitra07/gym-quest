@@ -114,21 +114,32 @@ export function progressPoints(sessions) {
   });
 }
 
-// Exercises in `workout` where it beat everything in `pastWorkouts`. A first-ever
-// attempt sets a baseline and does not count, and a tie is not a record.
-export function findNewRecords(pastWorkouts, workout) {
+// How each exercise in `workout` compares with `pastWorkouts`: `records` beat every earlier
+// session; `beatLastTime` beat the most recent earlier session but not the record. A
+// first-ever attempt sets a baseline and counts as neither, and a tie is not a win.
+// Logged activities (no exercises) are ignored on both sides.
+export function compareWithPast(pastWorkouts, workout) {
   const records = [];
+  const beatLastTime = [];
+  if (!Array.isArray(workout.exercises)) return { records, beatLastTime };
+  const past = pastWorkouts.filter((item) => Array.isArray(item.exercises));
   for (const exercise of workout.exercises) {
     const best = bestSet(exercise.type, exercise.sets);
     if (best === null) continue;
-    const earlier = exerciseSessions(pastWorkouts, exercise.name);
+    const earlier = exerciseSessions(past, exercise.name);
     if (earlier.length === 0) continue;
+    const score = setScore(exercise.type, best);
     const earlierBest = Math.max(...earlier.map((session) => session.score));
-    if (setScore(exercise.type, best) > earlierBest + 1e-9) {
-      records.push({ name: exercise.name, type: exercise.type, set: best });
-    }
+    const entry = { name: exercise.name, type: exercise.type, set: best };
+    if (score > earlierBest + 1e-9) records.push(entry);
+    else if (score > earlier.at(-1).score + 1e-9) beatLastTime.push(entry);
   }
-  return records;
+  return { records, beatLastTime };
+}
+
+// Exercises in `workout` where it beat everything in `pastWorkouts`.
+export function findNewRecords(pastWorkouts, workout) {
+  return compareWithPast(pastWorkouts, workout).records;
 }
 
 // What the finished-workout screen and share card show.

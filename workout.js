@@ -321,7 +321,6 @@ async function saveLoggedWorkout() {
   if (!(await confirmUnusualNumbers(cleaned))) return;
   cleaned.name = cleaned.name.trim() || DEFAULT_WORKOUT_NAME;
   cleaned.date = cleaned.date > todayIso() ? todayIso() : cleaned.date;
-  cleaned.xp = computeXp(cleaned);
   session.handlers.onSave(cleaned, session.isNew);
 }
 

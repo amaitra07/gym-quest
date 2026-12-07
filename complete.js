@@ -30,8 +30,8 @@ function summaryColumn(label, value) {
 }
 
 // The screen after finishing a workout: a gold glow spreads out behind "Well done." (or
-// "New PR."), then what you earned, the workout in numbers, any new records, and a share card.
-export function renderComplete(workout, records, levelMessage, unit, onDone) {
+// "New PR."), then what you earned (with any bonus spelled out), the workout in numbers, any new records, and a share card.
+export function renderComplete(workout, records, levelMessage, bonusLine, unit, onDone) {
   const summary = workoutSummary(workout, records);
   const [headlineValue, headlineLabel] = headlineStat(summary, unit);
   const hasRecord = records.length > 0;
@@ -46,6 +46,7 @@ export function renderComplete(workout, records, levelMessage, unit, onDone) {
     el("p", { class: "kicker", text: hasRecord ? "Workout saved · new record" : "Workout saved" }),
     el("h1", { class: "headline finish-title", text: hasRecord ? "New PR." : "Well done." }),
     el("p", { class: "finish-xp", text: levelMessage ?? `+${summary.xp} XP` }),
+    bonusLine ? el("p", { class: "finish-xp-bonus", text: bonusLine }) : null,
     el("div", { class: "record-columns" },
       summaryColumn("Exercises", String(summary.exerciseCount)),
       summaryColumn("Sets", String(summary.setCount)),

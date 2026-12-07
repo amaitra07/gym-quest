@@ -11,11 +11,10 @@ import { savePhotosForOffline } from "./how-to.js";
 import { slideIn, staggerIn } from "./motion.js";
 import { renderProfile } from "./profile.js";
 import { renderProgress, resetProgress } from "./progress.js";
-import { findNewRecords } from "./records.js";
 import { renderRoutines, startMenuOptions } from "./routines.js";
 import { buildSampleData } from "./sample-data.js";
 import { buildStarterPlan, STARTER_DAY_OPTIONS, STARTER_EQUIPMENT } from "./starter-plan.js";
-import { levelInfo, titleForLevel, totalXp } from "./stats.js";
+import { bonusText, levelInfo, titleForLevel, totalXp, withCurrentXp, xpBreakdown } from "./stats.js";
 import {
   clearDraft,
   clearWorkoutData,
@@ -39,7 +38,7 @@ import {
 import { applyTheme } from "./theme.js";
 import { confirmLeaveWorkout, createWorkout, openWorkout } from "./workout.js";
 
-let workouts = loadWorkouts();
+let workouts = withCurrentXp(loadWorkouts());
 let routines = loadRoutines();
 let schedule = loadSchedule();
 let profile = loadProfile();
@@ -271,7 +270,8 @@ function editRoutine(routine) {
 
 // Replaces the saved list only if it could be written, so the screen never
 // shows data that would vanish on reload.
-function persist(nextWorkouts) {
+function persist(changedWorkouts) {
+  const nextWorkouts = withCurrentXp(changedWorkouts);
   if (!saveWorkouts(nextWorkouts)) {
     showToast("Couldn't save. Your browser may be blocking or out of storage.");
     return false;
@@ -291,8 +291,8 @@ function persistRoutines(nextRoutines) {
 
 // The screen after finishing a new workout: XP, any new records, and the share card.
 // Done returns to the tab the workout was started from: Home, or History for a past day.
-function showComplete(workout, records, levelMessage) {
-  renderComplete(workout, records, levelMessage, loadUnit(), showHome);
+function showComplete(workout, records, levelMessage, bonusLine) {
+  renderComplete(workout, records, levelMessage, bonusLine, loadUnit(), showHome);
   showScreen("complete", currentTab);
 }
 
@@ -307,7 +307,10 @@ function persistSchedule(nextSchedule) {
 
 function saveWorkout(workout, isNew) {
   const levelBefore = levelInfo(totalXp(workouts)).level;
-  const newRecords = isNew ? findNewRecords(workouts, workout) : [];
+  // The records shown and the bonus paid for them come from the same comparison.
+  const xp = xpBreakdown(workouts, workout);
+  workout.xp = xp.total;
+  const newRecords = isNew ? xp.newRecords : [];
   const nextWorkouts = isNew
     ? [...workouts, workout]
     : workouts.map((existing) => (existing.id === workout.id ? workout : existing));
@@ -321,6 +324,7 @@ function saveWorkout(workout, isNew) {
       workout,
       newRecords,
       levelAfter > levelBefore ? `+${workout.xp} XP · ${levelUpText}` : null,
+      bonusText(xp),
     );
     return;
   }
@@ -391,6 +395,7 @@ function openProfile() {
 // logged stays on screen; the other screens redraw now.
 function reloadSyncedData() {
   ({ workouts, routines, schedule, profile } = loadSyncedData());
+  workouts = withCurrentXp(workouts);
   if (visibleScreen === "profile") openProfile();
   else if (TABS.includes(visibleScreen)) showTab(visibleScreen);
 }
@@ -420,6 +425,7 @@ function chooseUnit(unit) {
 // what is there. Returns false if it could not be saved.
 function storeSampleData() {
   const sample = buildSampleData(todayIso());
+  sample.workouts = withCurrentXp(sample.workouts);
   if (!saveWorkouts(sample.workouts) || !saveRoutines(sample.routines) || !saveSchedule(sample.schedule)) return false;
   workouts = sample.workouts;
   routines = sample.routines;

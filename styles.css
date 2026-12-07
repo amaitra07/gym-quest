@@ -3926,6 +3926,14 @@ ion-list.history-list {
   text-align: center;
 }
 
+/* "Includes +25 for a new PR." under the XP: quieter, so the total stays the headline. */
+.finish-xp-bonus {
+  margin: -4px 0 8px;
+  color: var(--ed-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
 #completeContent .record-columns {
   margin: 16px 0 6px;
 }
