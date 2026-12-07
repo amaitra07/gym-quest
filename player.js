@@ -221,6 +221,10 @@ export function runGuidedWorkout(container, workout, unit, onExit, { resumeFrom 
   let askingReps = false;
   // True while "How did it feel?" is showing, when helping someone find their weight.
   let askingFeel = false;
+  // What has been picked on that screen so far: the reps (for a rep range), the weight used and
+  // the feeling, each null until chosen. Nothing is saved until Save set, so any wrong tap is
+  // fixed by tapping again. Kept here so redrawing the screen doesn't lose a choice.
+  let feelPick = null;
 
   const now = () => Date.now();
 
@@ -234,6 +238,7 @@ export function runGuidedWorkout(container, workout, unit, onExit, { resumeFrom 
   function enterPhase(nextIndex, nextPhase) {
     askingReps = false;
     askingFeel = false;
+    feelPick = null;
     index = nextIndex;
     phase = nextPhase;
     beepedSecond = null;
@@ -261,8 +266,7 @@ export function runGuidedWorkout(container, workout, unit, onExit, { resumeFrom 
     steps[index].set.reps = reps;
     askingReps = false;
     onEdit();
-    if (isCoaching(steps[index])) askFeel();
-    else completeSet();
+    completeSet();
   }
 
   /* ---------- Find your weight ---------- */
@@ -278,13 +282,21 @@ export function runGuidedWorkout(container, workout, unit, onExit, { resumeFrom 
     return needsWeight(step) || step.exercise.findingWeight === true;
   }
 
+  // While finding a weight, reps (for a range) and feel are asked on one screen.
   function afterDone(step) {
-    if (hasRepRange(step)) return askReps;
-    return isCoaching(step) ? askFeel : completeSet;
+    if (isCoaching(step)) return askFeel;
+    return hasRepRange(step) ? askReps : completeSet;
   }
 
   function askFeel() {
     askingFeel = true;
+    feelPick = { reps: null, weight: null, feeling: null };
+    render();
+  }
+
+  function leaveFeel() {
+    askingFeel = false;
+    feelPick = null;
     render();
   }
 
@@ -308,16 +320,22 @@ export function runGuidedWorkout(container, workout, unit, onExit, { resumeFrom 
       }));
   }
 
-  // After the set: what weight was used, and how it felt. The answer moves the next sets.
+  // After the set: the reps (for a rep range), the weight used and how it felt, picked in any
+  // order and changed freely; Save set records them and moves the next sets' weight.
   function feelPanel(step) {
     const { exercise, set } = step;
-    let used = set.weight > 0 ? set.weight : startingPoint(exercise.name, unit)?.weight ?? 0;
-    const value = el("span", { class: "feel-weight-value", text: `${used} ${unit}` });
-    const nudge = (direction) => () => {
-      used = Math.max(0, nextWeightFromFeel(exercise.name, used, direction > 0 ? "easy" : "hard", unit));
-      value.textContent = `${used} ${unit}`;
+    const asksReps = hasRepRange(step);
+    const used = feelPick.weight ?? (set.weight > 0 ? set.weight : startingPoint(exercise.name, unit)?.weight ?? 0);
+    const pick = (changes) => {
+      Object.assign(feelPick, changes);
+      render();
     };
-    const answer = (feeling) => () => {
+    const nudge = (direction) => () =>
+      pick({ weight: Math.max(0, nextWeightFromFeel(exercise.name, used, direction > 0 ? "easy" : "hard", unit)) });
+    const missing = asksReps && feelPick.reps === null ? "reps" : feelPick.feeling === null ? "feeling" : null;
+    const save = () => {
+      const { feeling } = feelPick;
+      if (asksReps) set.reps = feelPick.reps;
       set.weight = used;
       const next = nextWeightFromFeel(exercise.name, used, feeling, unit);
       steps.forEach((later, position) => {
@@ -327,39 +345,59 @@ export function runGuidedWorkout(container, workout, unit, onExit, { resumeFrom 
       exercise.feelNote = feelNote(feeling, next, unit, exercise.name);
       exercise.foundWeight = next;
       askingFeel = false;
+      feelPick = null;
       onEdit();
       completeSet();
     };
+    const feelings = FEELINGS.map((feeling) => el("button", {
+      class: `feel-choice is-${feeling.value}${feelPick.feeling === feeling.value ? " is-picked" : ""}`,
+      type: "button",
+      "aria-pressed": String(feelPick.feeling === feeling.value),
+      onclick: () => pick({ feeling: feeling.value }),
+    }, el("strong", { text: feeling.label }), el("small", { text: feeling.hint })));
+    const saveButton = stepButton("Save set", save);
+    if (missing !== null) saveButton.disabled = true;
     return el("div", { class: "feel-panel" },
+      asksReps ? el("p", { class: "player-label", text: "How many reps?" }) : null,
+      asksReps ? el("div", { class: "rep-chips" }, ...repChipButtons(set, feelPick.reps, (count) => pick({ reps: count }))) : null,
       el("p", { class: "player-label", text: "Weight used" }),
       el("div", { class: "feel-weight" },
         el("ion-button", { class: "stepper-button", fill: "solid", "aria-label": "Less weight", onclick: nudge(-1) }, icon("minus")),
-        value,
+        el("span", { class: "feel-weight-value", text: `${used} ${unit}` }),
         el("ion-button", { class: "stepper-button", fill: "solid", "aria-label": "More weight", onclick: nudge(1) }, icon("plus"))),
       el("p", { class: "player-label", text: "How did it feel?" }),
-      el("div", { class: "feel-choices" },
-        ...FEELINGS.map((feeling) => el("button", {
-          class: `feel-choice is-${feeling.value}`,
-          type: "button",
-          onclick: answer(feeling.value),
-        }, el("strong", { text: feeling.label }), el("small", { text: feeling.hint })))));
+      el("div", { class: "feel-choices" }, ...feelings),
+      el("div", { class: "feel-save" },
+        el("ion-button", { class: "how-to-link feel-back", fill: "clear", text: "Back", onclick: leaveFeel }),
+        saveButton),
+      el("p", { class: "muted feel-save-hint", text: missing === "reps" ? "Pick your reps to save." : missing === "feeling" ? "Pick how it felt to save." : "" }));
   }
 
+
   // One chip per likely count: a couple below the range up to one above it, top of the range in lime.
-  function repChips(step) {
-    const { reps, repsTop } = step.set;
+  // One button per rep count, from a little under the range to one over it. On the reps-only
+  // screen (`picked` undefined) the top of the range stands out as the target; where reps are
+  // picked before saving, only the picked count (null for none yet) is filled in gold.
+  function repChipButtons(set, picked, onPick) {
+    const { reps, repsTop } = set;
+    const highlighted = picked === undefined ? repsTop : picked;
     const chips = [];
     for (let count = Math.max(1, reps - 2); count <= repsTop + 1; count += 1) {
       chips.push(el("ion-button", {
-        class: `rep-chip${count === repsTop ? " is-top" : ""}`,
-        fill: count === repsTop ? "solid" : "outline",
+        class: `rep-chip${count === highlighted ? " is-top" : ""}`,
+        fill: count === highlighted ? "solid" : "outline",
         "aria-label": `${count} reps`,
-        onclick: () => recordReps(count),
+        ...(picked === undefined ? {} : { "aria-pressed": String(count === picked) }),
+        onclick: () => onPick(count),
       }, count === repsTop + 1 ? `${count}+` : String(count)));
     }
+    return chips;
+  }
+
+  function repChips(step) {
     return el("div", { class: "rep-ask" },
       el("p", { class: "player-label", text: "How many reps?" }),
-      el("div", { class: "rep-chips" }, ...chips),
+      el("div", { class: "rep-chips" }, ...repChipButtons(step.set, undefined, recordReps)),
       el("ion-button", { class: "how-to-link", fill: "clear", size: "small", text: "Back", onclick: () => {
         askingReps = false;
         render();
@@ -853,8 +891,8 @@ export function runGuidedWorkout(container, workout, unit, onExit, { resumeFrom 
       el("p", { class: "player-label", text: paused ? "Paused" : phase === "rest" ? "Rest" : "Work" }),
       setSegments(step),
       el("h2", { class: "player-exercise", text: step.exercise.name }),
-      // Once the reps are in (while asking how it felt), the line shows what was done.
-      editTarget(`${setLabel(step)} · ${targetText(step, unit, askingFeel)}`),
+      // While asking how it felt, the line shows what was done, unless the reps are still to pick.
+      editTarget(`${setLabel(step)} · ${targetText(step, unit, askingFeel && !hasRepRange(step))}`),
       step.setNumber === 1 ? suggestionLine(step.exercise) : note,
       renderLinks(step),
       stage,

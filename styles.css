@@ -1994,6 +1994,32 @@ ion-button.suggestion-keep {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
+/* Back and Save set on one row under the feelings, then a line saying what is still to pick. */
+.feel-save {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.feel-save ion-button.feel-back {
+  flex: none;
+  margin: 0;
+}
+
+.player:is(.phase-work, .phase-rest) .feel-save ion-button.step-action {
+  flex: 1;
+  min-height: 54px;
+  margin: 0;
+}
+
+.feel-save-hint {
+  min-height: 1.3em;
+  margin: -4px 0 0;
+  font-size: 12px;
+  text-align: center;
+}
+
 /* "How many reps?" after a set with a rep range: big one-tap chips, the top of the range in lime. */
 .rep-ask {
   display: grid;
@@ -3790,6 +3816,18 @@ ion-list.history-list {
 :is(.editorial-page, .editorial-overlay) .feel-choice.is-right {
   border-color: var(--ed-gold);
   background: color-mix(in srgb, var(--ed-gold) 8%, transparent);
+}
+
+/* The feeling you tapped, until Save set. Once one is picked, Just right loses its hint of gold. */
+:is(.editorial-page, .editorial-overlay) .feel-choices:has(.is-picked) .feel-choice.is-right:not(.is-picked) {
+  border-color: var(--ed-hair);
+  background: none;
+}
+
+:is(.editorial-page, .editorial-overlay) .feel-choice.is-picked {
+  border: 1.5px solid var(--ed-gold);
+  background: color-mix(in srgb, var(--ed-gold) 22%, transparent);
+  color: var(--ed-gold);
 }
 
 :is(.editorial-page, .editorial-overlay) ion-button.rep-chip {
