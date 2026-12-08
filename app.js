@@ -101,7 +101,7 @@ function showTab(name) {
   } else if (name === "progress") {
     renderProgress(workouts, loadUnit());
   } else {
-    renderHistory(workouts, editWorkout, deleteFromHistory, logForDay);
+    renderHistory(workouts, loadUnit(), editWorkout, deleteFromHistory, logForDay);
   }
   showScreen(name);
   if (cameFrom !== name) animateTabIn(name, cameFrom);

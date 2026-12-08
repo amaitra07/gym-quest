@@ -11,11 +11,13 @@ export function summarize(workout) {
 }
 
 // One row that opens the workout for editing when tapped. Swiping it left shows Delete.
-export function workoutRow(workout, onOpenWorkout, onDeleteWorkout) {
+// `matchDetail`, while searching, replaces the summary line with the matching sets.
+export function workoutRow(workout, onOpenWorkout, onDeleteWorkout, matchDetail = null) {
   const row = el("ion-item-sliding", {},
     listRow({
       title: workout.name,
-      detail: summarize(workout),
+      detail: matchDetail ?? summarize(workout),
+      wrapDetail: matchDetail !== null,
       sideTop: formatDate(workout.date),
       sideBottom: `+${workout.xp || 0} XP`,
       label: `Edit ${workout.name}`,

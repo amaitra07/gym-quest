@@ -3028,6 +3028,55 @@ ion-alert.editorial-overlay .alert-button-role-destructive {
   text-transform: uppercase;
 }
 
+/* Search by exercise: a magnifier and a serif field on a thin gold line, like the
+   number boxes, with a clear button once something is typed. */
+.history-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 26px;
+  border-bottom: 0.5px solid var(--ed-gold);
+  color: var(--ed-muted);
+}
+
+.history-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--ed-ink);
+  font-family: var(--ed-serif);
+  font-size: 18px;
+  font-style: italic;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.history-search input::placeholder {
+  color: var(--ed-muted);
+}
+
+.history-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.history-search-clear {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  border: 0;
+  background: transparent;
+  color: var(--ed-gold);
+}
+
+.history-search-clear[hidden] {
+  display: none;
+}
+
 /* Each past workout is a serif row on a thin gold line; swiping it left still shows
    Delete. The row is filled with the page colour so Delete stays hidden until swiped. */
 ion-list.history-list {

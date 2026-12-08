@@ -86,10 +86,11 @@ export function button(look, attributes, ...children) {
 }
 
 // One tappable row of a list: a bold title with a line under it, and up to two short
-// lines on the right. `label` is what a screen reader says for the whole row.
-export function listRow({ title, detail, sideTop = null, sideBottom = null, label, onTap }) {
+// lines on the right. `label` is what a screen reader says for the whole row. A long
+// detail is cut short with "…" unless `wrapDetail` lets it run onto more lines.
+export function listRow({ title, detail, sideTop = null, sideBottom = null, label, onTap, wrapDetail = false }) {
   return el("ion-item", { button: "true", detail: "false", "aria-label": label, onclick: onTap },
-    el("ion-label", {}, el("h2", { text: title }), el("p", { text: detail })),
+    el("ion-label", wrapDetail ? { class: "ion-text-wrap" } : {}, el("h2", { text: title }), el("p", { text: detail })),
     el("div", { slot: "end", class: "row-side" },
       sideTop ? el("span", { class: "row-when", text: sideTop }) : null,
       sideBottom ? el("span", { class: "row-accent", text: sideBottom }) : null));
