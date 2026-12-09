@@ -104,7 +104,7 @@ function startButton(text, fill, onclick) {
 // it shows, if any, so "Start something else" can leave it out.
 function renderNext(workouts, routines, schedule, draft, unit, actions) {
   const plan = upNext(routines, schedule, workouts, todayIso());
-  const show = ({ tag, title, meta, minutes = null, exercises = [], buttons }) => {
+  const show = ({ tag, title, meta, minutes = null, exercises = [], buttons, evenButtons = false }) => {
     byId("nextTag").textContent = tag;
     byId("nextTitle").textContent = title;
     byId("nextMeta").textContent = meta;
@@ -117,6 +117,7 @@ function renderNext(workouts, routines, schedule, draft, unit, actions) {
         el("span", { class: "exercise-name", text: exercise.name }),
         el("span", { class: "exercise-target", text: planLineText(exercise, unit) }))));
     byId("nextActions").replaceChildren(...buttons);
+    byId("nextActions").classList.toggle("is-even", evenButtons);
   };
   if (draft !== null) {
     show({ tag: "In progress", title: draft.name.trim() || "Your workout", meta: "Pick up where you left off.",
@@ -139,8 +140,11 @@ function renderNext(workouts, routines, schedule, draft, unit, actions) {
     return routine;
   }
   if (routines.length === 0) {
-    show({ tag: "New here?", title: "Get a starter plan", meta: "Answer two questions and get ready-made workouts for your week.",
-      buttons: [startButton("Make my plan", "solid", actions.onStarterPlan)] });
+    show({ tag: "New here?", title: "Get a weekly plan",
+      meta: "Answer two questions for ready-made workouts, or build your own and choose its days.",
+      buttons: [startButton("Make my plan", "solid", actions.onStarterPlan),
+        startButton("Build my own", "outline", actions.onBuildOwnPlan)],
+      evenButtons: true });
     return null;
   }
   show({ tag: "Ready when you are", title: "Log a workout", meta: "Start an empty workout and add exercises as you go.",
@@ -191,7 +195,7 @@ function renderLastWorkout(workouts, onOpenWorkout) {
 }
 
 // Draws Home. `actions` are { onOpenWorkout, onStartRoutine, onLogRoutine, onResume,
-// onStartEmpty, onStartOther, onStarterPlan }.
+// onStartEmpty, onStartOther, onStarterPlan, onBuildOwnPlan }.
 export function renderHome(workouts, routines, schedule, profile, draft, unit, actions) {
   renderHeader(profile, workouts);
   renderWeek(workouts);

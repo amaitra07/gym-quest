@@ -46,7 +46,7 @@ let profile = loadProfile();
 // Testing on this computer at localhost starts with the sample data instead of an empty app,
 // because the browser pane forgets everything when it closes (Anish's choice). Only an empty
 // app gets it. 127.0.0.1 and the live site still start empty, so the first-time screens
-// (Get a starter plan) can be tried there.
+// (Get a weekly plan) can be tried there.
 if (location.hostname === "localhost" && workouts.length === 0 && routines.length === 0 && loadDraft() === null) {
   storeSampleData();
 }
@@ -88,6 +88,7 @@ function showTab(name) {
       onStartEmpty: () => startEmptyWorkout(),
       onStartOther: startOther,
       onStarterPlan: addStarterPlan,
+      onBuildOwnPlan: createRoutine,
     });
   } else if (name === "routines") {
     renderRoutines(routines, {

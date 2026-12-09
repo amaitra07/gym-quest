@@ -2595,6 +2595,11 @@ ion-app.ion-page::before {
   grid-template-columns: 1fr;
 }
 
+/* Two choices of equal weight, such as "Make my plan" and "Build my own". */
+.feature-actions.is-even {
+  grid-template-columns: 1fr 1fr;
+}
+
 /* Ionic tints buttons lime on mouse hover and keyboard focus; here the press shrink is
    the feedback, so those tints are switched off. */
 .editorial-page ion-button.start-button {
