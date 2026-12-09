@@ -1,13 +1,14 @@
 import { daysAgoIso } from "./dates.js";
 import { compareWithPast } from "./records.js";
 
+// Levels count from 0 (Anish's choice, 2026-12-08), so a new user starts at Level 0.
 const LEVEL_TITLES = [
-  [1, "Fresh Start"],
-  [4, "Iron Regular"],
-  [8, "Gym Veteran"],
-  [12, "Discipline Forged"],
-  [16, "Peak Chaser"],
-  [20, "Living Legend"],
+  [0, "Fresh Start"],
+  [3, "Iron Regular"],
+  [7, "Gym Veteran"],
+  [11, "Discipline Forged"],
+  [15, "Peak Chaser"],
+  [19, "Living Legend"],
 ];
 
 const XP_PER_STRENGTH_SET = 8;
@@ -87,11 +88,11 @@ export function bonusText(breakdown) {
 }
 
 function xpForLevelStep(level) {
-  return 100 + (level - 1) * 20;
+  return 100 + level * 20;
 }
 
 export function levelInfo(xp) {
-  let level = 1;
+  let level = 0;
   let remaining = xp;
   while (remaining >= xpForLevelStep(level)) {
     remaining -= xpForLevelStep(level);
